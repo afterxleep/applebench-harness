@@ -1,0 +1,61 @@
+{%- comment -%}
+Design-to-code task scores for every model on the current suite revision: the five
+everyday screens, the three dense ones, and the total, best first.
+
+Params: runs (site.benchmarks).
+{%- endcomment -%}
+
+{%- assign current = site.data.suite_revisions | where: "current", true | first -%}
+{%- assign packed_rows = "" | split: "" -%}
+{%- for run in include.runs -%}
+  {%- assign rows = site.data.benchmarks[run.data] -%}
+  {%- if rows and current and run.suite_revision == current.id and rows.size == current.gold_tasks -%}
+    {%- assign everyday = 0 -%}
+    {%- assign dense = 0 -%}
+    {%- assign counted = 0 -%}
+    {%- for row in rows -%}
+      {%- assign prefix = row.task | slice: 0, 7 -%}
+      {%- if prefix == "design-" -%}
+        {%- assign number = row.task | remove: "design-" | plus: 0 -%}
+        {%- assign counted = counted | plus: 1 -%}
+        {%- if number <= 5 -%}
+          {%- assign everyday = everyday | plus: row.points -%}
+        {%- else -%}
+          {%- assign dense = dense | plus: row.points -%}
+        {%- endif -%}
+      {%- endif -%}
+    {%- endfor -%}
+    {%- if counted > 0 -%}
+      {%- assign total = everyday | plus: dense -%}
+      {%- assign name = site.data.model_names[run.model] -%}
+      {%- unless name %}{% assign name = run.model | split: "/" | last %}{% endunless -%}
+      {%- capture packed -%}{{ total | prepend: "00000" | slice: -5, 5 }}|{{ name }}|{{ everyday }}|{{ dense }}|{{ total }}|{{ run.url }}{%- endcapture -%}
+      {%- assign packed_rows = packed_rows | push: packed -%}
+    {%- endif -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- assign packed_rows = packed_rows | sort | reverse -%}
+
+<div class="figure" style="padding:0; overflow-x:auto">
+  <table style="margin:0">
+    <thead>
+      <tr>
+        <th scope="col">Model</th>
+        <th scope="col">Everyday screens (of 500)</th>
+        <th scope="col">Dense screens (of 300)</th>
+        <th scope="col">Design total (of 800)</th>
+      </tr>
+    </thead>
+    <tbody>
+      {%- for packed in packed_rows -%}
+        {%- assign parts = packed | split: "|" %}
+      <tr>
+        <th scope="row"><a href="{{ parts[5] | relative_url }}">{{ parts[1] }}</a></th>
+        <td>{{ parts[2] }}</td>
+        <td>{{ parts[3] }}</td>
+        <td><strong>{{ parts[4] }}</strong></td>
+      </tr>
+      {%- endfor %}
+    </tbody>
+  </table>
+</div>

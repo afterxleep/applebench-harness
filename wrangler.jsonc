@@ -1,0 +1,12 @@
+// The public site and scores API: static output of `jekyll build` in site/,
+// served by Cloudflare. No Worker script; site/_headers sets the API headers.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "applebench",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "site/_site",
+    "not_found_handling": "404-page"
+  }
+}

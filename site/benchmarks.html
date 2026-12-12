@@ -1,0 +1,154 @@
+---
+layout: default
+title: Results
+permalink: /benchmarks/
+description: Published AppleBench runs, with full per-task data and charts.
+---
+
+<div class="wrap">
+  <header class="article-header article-header--editorial">
+    {%- assign current_suite = site.data.suite_revisions | where: "current", true | first -%}
+    <p class="section__index">Measured results / Gold Suite</p>
+    <div class="article-header__grid">
+      <h1>Results</h1>
+      <p class="article-header__lede">
+        AppleBench score, list-price cost, and active time on the Gold Suite.
+        Every headline number opens into the full task-level record.
+      </p>
+    </div>
+  </header>
+</div>
+
+<div class="wrap">
+  {%- assign filter_runs = site.benchmarks | sort: "date" | reverse -%}
+  <details class="model-filter" id="model-filter">
+    <summary>Models shown <span class="model-filter__count" data-filter-count></span></summary>
+    <div class="model-filter__panel">
+      <div class="model-filter__actions">
+        <button type="button" data-filter-all>Select all</button>
+        <button type="button" data-filter-none>Deselect all</button>
+      </div>
+      <ul>
+        {%- for run in filter_runs -%}
+          {%- assign fname = site.data.model_names[run.model] -%}
+          {%- unless fname %}{% assign fname = run.model | split: "/" | last %}{% endunless -%}
+          <li><label><input type="checkbox" checked data-filter-run="{{ run.url | relative_url }}"> {{ fname }}</label></li>
+        {%- endfor -%}
+      </ul>
+    </div>
+  </details>
+</div>
+
+<div class="wrap results-dashboard">
+  {%- assign ranked_runs = site.benchmarks | sort: "date" | reverse -%}
+  {%- capture composition_chart -%}{%- include chart-design.html runs=ranked_runs -%}{%- include chart-composition.html runs=ranked_runs -%}{%- endcapture -%}
+  {%- include chart-leaderboard.html runs=ranked_runs secondary_extra=composition_chart -%}
+</div>
+
+<div class="wrap results-notes">
+  <details class="note-details note-details--pass">
+    <summary>Scores default to each model's default or provider-suggested effort</summary>
+    <p>The headline results run every model at its default effort, or the effort its
+      provider suggests, because that is how most people actually use it. Each model's
+      effort is shown beside its score. Runs at other settings, such as higher effort or
+      different permission modes, will be added as separate, clearly labelled results,
+      never mixed into these.</p>
+  </details>
+  <details class="note-details">
+    <summary>How the score is counted</summary>
+    <p>Every task is worth 100 points and every end-to-end task 500, the same
+        for every model. A model's score depends only on its own runs, so
+        publishing another model never moves it. Points earned and available
+        are shown beside the score, and the points table is
+        <a href="{{ '/task_weights.json' | relative_url }}">published</a>.</p>
+  </details>
+</div>
+
+<div class="wrap results-archive">
+  <header class="results-section__head">
+    <h2>Every run</h2>
+    <p>Each row opens the model's full record: every task, its checks, cost and time.</p>
+  </header>
+  <ul class="run-list">
+    {%- assign runs = site.benchmarks | sort: "date" | reverse -%}
+    {%- assign ranked_archive = "" | split: "" -%}
+    {%- for run in runs -%}
+      {%- assign report = site.data.reports[run.data] -%}
+      {%- assign key = report.score.percentage | default: 0 | times: 100 | round | prepend: "00000" | slice: -5, 5 -%}
+      {%- capture packed -%}{{ key }}|{{ forloop.index0 }}{%- endcapture -%}
+      {%- assign ranked_archive = ranked_archive | push: packed -%}
+    {%- endfor -%}
+    {%- assign ranked_archive = ranked_archive | sort | reverse -%}
+    {%- for packed in ranked_archive -%}
+      {%- assign position = packed | split: "|" | last | plus: 0 -%}
+      {%- assign run = runs[position] -%}
+      {%- assign rows = site.data.benchmarks[run.data] -%}
+      {%- assign run_revision = site.data.suite_revisions | where: "id", run.suite_revision | first -%}
+      {%- assign hits = rows | where: "passed", "true" -%}
+      {%- assign report = site.data.reports[run.data] -%}
+      {%- assign name = site.data.model_names[run.model] -%}
+      {%- unless name %}{% assign name = run.model | split: "/" | last %}{% endunless -%}
+      {%- assign list_cost = 0 -%}
+      {%- for row in rows %}{% assign list_cost = list_cost | plus: row.list_cost_usd %}{% endfor -%}
+      <li>
+        <a class="run-row" href="{{ run.url | relative_url }}">
+          <span class="run-row__name">{{ name }}
+            {%- if run_revision and run_revision.current != true %} <em>{{ run_revision.name }}</em>{% endif -%}
+          </span>
+          {%- if rows -%}
+          <span class="run-row__score">{{ report.score.percentage | round: 1 }}%</span>
+          <span class="run-row__stat">{{ hits.size }}/{{ rows.size }} passed</span>
+          <span class="run-row__stat">{% include money.html value=list_cost %}</span>
+          {%- endif -%}
+          <time class="run-row__stat" datetime="{{ run.date | date_to_xmlschema }}">{{ run.date | date: "%b %-d, %Y" }}</time>
+          <span class="run-row__arrow" aria-hidden="true">→</span>
+        </a>
+      </li>
+    {%- else -%}
+      <li><p style="color:var(--ink-2)">No runs published yet.</p></li>
+    {%- endfor -%}
+  </ul>
+</div>
+
+<script>
+  (function () {
+    var root = document.querySelector(".results-dashboard");
+    var box = document.getElementById("model-filter");
+    if (!root || !box) return;
+    var slug = function (url) { return (url || "").replace(/\/+$/, "").split("/").pop(); };
+    var inputs = Array.prototype.slice.call(box.querySelectorAll("[data-filter-run]"));
+    var count = box.querySelector("[data-filter-count]");
+    function runOf(el) {
+      var tagged = el.getAttribute("data-run");
+      if (tagged) return slug(tagged);
+      var link = el.querySelector("a[href*='/benchmarks/']");
+      return link ? slug(link.getAttribute("href")) : null;
+    }
+    function apply() {
+      var on = {};
+      var n = 0;
+      inputs.forEach(function (i) { if (i.checked) { on[slug(i.getAttribute("data-filter-run"))] = true; n++; } });
+      count.textContent = "(" + n + " of " + inputs.length + ")";
+      root.querySelectorAll(".bar-row, tbody tr, .legend__model, .scatter__point, .scatter__label").forEach(function (el) {
+        var run = runOf(el);
+        if (run === null) return;
+        el.style.display = on[run] ? "" : "none";
+        if (el instanceof SVGElement) el.style.display = on[run] ? "" : "none";
+      });
+      root.querySelectorAll(".scatter-model-chart svg").forEach(function (svg) { svg.dispatchEvent(new Event("applebench:filter")); });
+      var empty = root.querySelector("[data-filter-empty]");
+      if (!empty) {
+        empty = document.createElement("p");
+        empty.setAttribute("data-filter-empty", "");
+        empty.className = "figure__note";
+        empty.textContent = "No models selected.";
+        root.insertBefore(empty, root.firstChild);
+      }
+      empty.style.display = n === 0 ? "" : "none";
+    }
+    inputs.forEach(function (i) { i.addEventListener("change", apply); });
+    box.querySelector("[data-filter-all]").addEventListener("click", function () { inputs.forEach(function (i) { i.checked = true; }); apply(); });
+    box.querySelector("[data-filter-none]").addEventListener("click", function () { inputs.forEach(function (i) { i.checked = false; }); apply(); });
+    apply();
+  })();
+</script>
