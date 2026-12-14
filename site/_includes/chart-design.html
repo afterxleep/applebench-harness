@@ -1,0 +1,71 @@
+{%- comment -%}
+Design is shown on its own, like End to end: its tasks are scored on likeness
+from 0 to 100 instead of pass or fail, so a model's design points say
+something its pass count cannot.
+
+Params: runs (site.benchmarks).
+{%- endcomment -%}
+
+{%- assign ranked = "" | split: "" -%}
+{%- for run in include.runs -%}
+  {%- assign rows = site.data.benchmarks[run.data] -%}
+  {%- assign design_rows = rows | where: "category", "design" -%}
+  {%- if design_rows.size > 0 -%}
+    {%- assign earned = 0 -%}
+    {%- assign available = 0 -%}
+    {%- for item in design_rows -%}
+      {%- assign earned = earned | plus: item.points -%}
+      {%- assign available = available | plus: item.face_value -%}
+    {%- endfor -%}
+    {%- assign name = site.data.model_names[run.model] -%}
+    {%- unless name %}{% assign name = run.model | split: "/" | last %}{% endunless -%}
+    {%- assign report = site.data.reports[run.data] -%}
+    {%- assign effort = "(default)" -%}
+    {%- for reasoning in report.reasoning -%}
+      {%- if reasoning.effort -%}
+        {%- assign effort = reasoning.effort | capitalize | prepend: "(" | append: ")" -%}
+        {%- break -%}
+      {%- endif -%}
+    {%- endfor -%}
+    {%- assign rate_key = earned | times: 10000 | divided_by: available -%}
+    {%- capture packed -%}{{ rate_key | prepend: "00000" | slice: -5, 5 }}|{{ name }}|{{ earned }}|{{ available }}|{{ run.url }}|{{ effort }}{%- endcapture -%}
+    {%- assign ranked = ranked | push: packed -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- assign ranked = ranked | sort | reverse -%}
+
+{%- if ranked.size > 0 %}
+<figure class="figure figure--composition">
+  <figcaption>
+    <h3 class="figure__title">Design to code</h3>
+    <p class="figure__subtitle">
+      The ability to turn an image into a properly built SwiftUI view, and how
+      close the result is to the original design. Eight screens, each scored
+      from 0 to 100 on likeness.
+    </p>
+  </figcaption>
+
+  <div class="bars bars--leaderboard">
+    {%- for packed in ranked -%}
+      {%- assign parts = packed | split: "|" -%}
+      {%- capture label -%}{{ parts[1] }} {{ parts[5] }}{%- endcapture -%}
+      {%- capture printed -%}{{ parts[2] }}/{{ parts[3] }}{%- endcapture -%}
+      {%- assign link = parts[4] | relative_url -%}
+      {%- assign value = parts[2] -%}
+      {%- assign total = parts[3] -%}
+      {%- include bar-row.html
+          label=label
+          value=value
+          total=total
+          value_label=printed
+          link=link
+          color="series-3" -%}
+    {%- endfor -%}
+  </div>
+
+  <p class="figure__note">
+    Design points count in the AppleBench score like any other task. How the likeness is measured is in the
+    <a href="{{ '/methodology/#design-to-code-tasks' | relative_url }}">methodology</a>.
+  </p>
+</figure>
+{%- endif -%}
