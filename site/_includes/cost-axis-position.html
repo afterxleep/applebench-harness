@@ -1,0 +1,22 @@
+{%- comment -%}
+Place a cost on the scatter's x axis as a fraction (0 to 1) in `axis_frac`.
+The axis is log-style: each step between neighbouring anchors is the same
+width, so one very expensive run cannot squash the rest into a corner.
+Params: value, anchors (ascending numbers; value must lie within them).
+{%- endcomment -%}
+{%- assign axis_value = include.value | times: 1.0 -%}
+{%- assign axis_steps = include.anchors.size | minus: 1 -%}
+{%- assign axis_frac = 1.0 -%}
+{%- for step in (0..axis_steps) -%}
+  {%- if step < axis_steps -%}
+    {%- assign next_step = step | plus: 1 -%}
+    {%- assign a_lo = include.anchors[step] | times: 1.0 -%}
+    {%- assign a_hi = include.anchors[next_step] | times: 1.0 -%}
+    {%- if axis_value <= a_hi -%}
+      {%- assign a_span = a_hi | minus: a_lo -%}
+      {%- assign inside = axis_value | minus: a_lo | divided_by: a_span -%}
+      {%- assign axis_frac = inside | plus: step | divided_by: axis_steps -%}
+      {%- break -%}
+    {%- endif -%}
+  {%- endif -%}
+{%- endfor -%}

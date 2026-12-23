@@ -1,0 +1,54 @@
+{%- comment -%}
+Every task as one cell, grouped by category. Not a heatmap · a per-task
+outcome grid, so a reader can see *which* tasks failed rather than only how
+many. Params: rows.
+{%- endcomment -%}
+<figure class="figure">
+  <figcaption>
+    <h3 class="figure__title">Every task</h3>
+    <p class="figure__subtitle">
+      One cell per task. Hover a cell for the name and what the checks said.
+    </p>
+  </figcaption>
+
+  <ul class="legend">
+    <li><span class="legend__swatch" style="--swatch: var(--pass)"></span> Passed</li>
+    <li><span class="legend__swatch" style="--swatch: color-mix(in srgb, var(--fail) 55%, var(--surface-2))"></span> Failed</li>
+    <li><span class="legend__swatch" style="--swatch: color-mix(in srgb, var(--pass) 60%, var(--surface-2))"></span> Design to code: shade is the likeness score</li>
+  </ul>
+
+  {%- assign groups = include.rows | group_by: "category" | sort: "name" -%}
+  {%- for group in groups -%}
+    {%- assign hits = group.items | where: "passed", "true" -%}
+    {%- assign scored = group.items | where_exp: "item", "item.similarity and item.similarity != ''" -%}
+    <h4 style="margin:1.2rem 0 .5rem; font-size:.8rem; text-transform:uppercase; letter-spacing:.07em; color:var(--ink-3)">
+      {{ group.name | replace: 'composition', 'end to end' | replace: 'design', 'design to code' }}
+      {%- if scored.size > 0 -%}
+        {%- assign earned = 0 -%}{%- assign available = 0 -%}
+        {%- for item in group.items -%}
+          {%- assign earned = earned | plus: item.points -%}
+          {%- assign available = available | plus: item.face_value -%}
+        {%- endfor %}
+        <span style="color:var(--ink-2); font-weight:500">{{ earned }}/{{ available }} points</span>
+      {%- else %}
+        <span style="color:var(--ink-2); font-weight:500">{{ hits.size }}/{{ group.items.size }}</span>
+      {%- endif %}
+    </h4>
+    <div class="matrix">
+      {%- assign sorted = group.items | sort: "task" -%}
+      {%- for row in sorted -%}
+        {%- assign likeness = nil -%}
+        {%- if row.similarity and row.similarity != '' and row.passed == 'true' -%}
+          {%- assign likeness = row.points | times: 100 | divided_by: row.face_value -%}
+        {%- endif %}
+        <span class="matrix__cell"
+              data-passed="{{ row.passed }}"
+              {%- if likeness %} style="background: color-mix(in srgb, var(--pass) {{ likeness }}%, var(--surface-2))"{% endif %}
+              tabindex="0"
+              role="img"
+              aria-label="{{ row.task }}: {% if row.similarity and row.similarity != '' and row.passed == 'true' %}scored {{ row.points }} of {{ row.face_value }}{% elsif row.passed == 'true' %}passed{% else %}failed{% endif %}"
+              title="{{ row.task }} · {% if row.similarity and row.similarity != '' and row.passed == 'true' %}{{ row.points }} of {{ row.face_value }}{% elsif row.passed == 'true' %}PASS{% else %}FAIL{% endif %}&#10;{{ row.graders }}"></span>
+      {%- endfor -%}
+    </div>
+  {%- endfor -%}
+</figure>
